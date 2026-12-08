@@ -72,7 +72,7 @@ Hinweis Zero W (armv6): Pi OS 13 Trixie Lite 32-bit läuft bewährt auf RpPiZero
 ### Offene Punkte USV
 
 - Akkustatus ins Dashboard: **INA226-Modul (HW899)** am I²C (Adresse 0x40, Muster INA226-Monitor v2) misst Pack-Spannung und Strom dauerhaft – ersetzt den früher erwogenen ADS1115-Weg.
-- Modul «3962A Charger Module» identifizieren (Aufdruck/Datenblatt prüfen): falls 2S-CC/CV-Lader, Alternative zum TP5100; falls 3S (12.6 V), nicht für den 2S-Pack geeignet.
+- 3962A identifiziert (08.12.2026, Fotos): 1S/2S-Buck-Ladeboard mit SET-8.4V-Lötbrücke (Referenz/ex Backup für den TP5100).
 - Ersttest wie beim Solarbatterie-Projekt: Ruhestrom des Pfads ohne Last messen, Tiefentlade-Verhalten des JH20 prüfen.
 
 ## 6. Offene Fragen / nächste Schritte
@@ -104,7 +104,7 @@ Vorhandene Module geprüft und dem USV-Pfad zugeordnet:
 | **LM2596S** oder **XL4015** | Step-Down Pack (7.4–8.4 V) → 5 V für Pi/SPS30/EE05 | Beide geeignet; im Ersttest Ruhestrom und Wirkungsgrad bei ~0.3 A vergleichen, besseres Modul einbauen |
 | **HW899 (INA226)** | Pack-Monitoring: Spannung/Strom ans Pi-Dashboard (I²C 0x40) + Messgerät beim 12-h-Test | Vertraute Hardware (INA226-Monitor v2); INA226 misst Bus bis 26 V |
 | **MT3608** | – (Reserve) | Boost-Wandler, für 2S → 5 V nicht geeignet (nur hochtaktend); in der Kiste lassen |
-| **3962A Charger Module** | – (ungeklärt) | Identität klären (Aufdruck/Datenblatt), siehe offene Punkte |
+| **3962A Charger Module** | **CC/CV-Buck-Lader 1S/2S** (Fotos 08.12.2026): Aufdruck «单节4.2V / 双节8.4V», Lötbrücke **SET 8.4V** (noch offen = 1S-Modus) | Passt: gleiche Klasse wie TP5100. Für den 2S-Pack **SET-8.4V-Brücke schliessen** und Ladeschlussspannung vor Erstladung mit HW899 verifizieren |
 
 **Resultierender Strompfad:** 12 V/1.5 A → 1N5825 → TP5100 (2S, 8.4 V, Ladestrom auf ~1 A konfigurieren) → HX-2S-JH20 → 2S2P-Pack → Step-Down (LM2596S/XL4015) → 5 V → Pi + SPS30 + EE05. Keine Umschaltlogik nötig: der Akku bleibt immer im Strompfad.
 
