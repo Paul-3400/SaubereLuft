@@ -1,0 +1,93 @@
+# Portables Messgerät zur Messung der Umweltbedingungen – Projektplan
+
+Autor: Paul Simmen mit Vibe (GLM-5-latest-short), 08.12.2026
+
+> Erweiterung des Projekts SaubereLuft: Die Sensoren SCD41 (CO₂/T/RH) und SPS30 (Feinstaub) werden zu einem **mobilen, autarken Messgerät** mit ePaper-Display, Remote-Dashboard und selbstgebauter USV ausgebaut. Dokumente-Ablage-Regel: alles gehört ins GitHub-Repo **Paul-3400/SaubereLuft**.
+
+## 1. Ziel und Einsatzprofil
+
+- Mobil einsetzbares Messgerät für Raum- und Aussenluft an wechselnden Standorten.
+- Lokale Anzeige der aktuellen Werte auf dem 4.26″ ePaper (EDP0426A02), auch ohne Strom lesbar.
+- Remote-Ausgabe/Steuerung über WLAN-Dashboard (bewährtes INA226-Muster: Flask + CSV-Logging).
+- Autonomer Betrieb **mind. 12 h** aus 18650-Akkus, Netzspeisung 12 V / 1.5 A über USV.
+
+## 2. Architektur-Entscheid (08.12.2026)
+
+**Variante A: Pi Zero W als «Gehirn», EE05/XIAO nur als Display.** Konfidenz hoch.
+
+| Baustein | Rolle | Begründung |
+|---|---|---|
+| Raspberry Pi Zero W | Mess-Einheit: liest SCD41 + SPS30 per I²C, CSV-Logging, Flask-Dashboard, Mosquitto | Bewährtes Muster (INA226-Monitor v2), Python-Komfort, SD-Karten-Logging |
+| XIAO ESP32-S3 Plus auf EE05 | Display-Einheit: abonniert MQTT-Topics, rendert ePaper, Deep Sleep zwischen Updates | ePaper braucht nur bei Refresh Strom; Deep Sleep senkt Dauerstrom massiv |
+| EDP0426A02 (4.26″, 480×800) | Anzeige CO₂, PM2.5/PM10, T, RH, Betriebszeit, Akkustatus | Kompatibilität mit EE05 geprüft (Konfidenz hoch) |
+| USV (2S-18650) | Speisung aller Komponenten mit 5 V; Ladung aus 12 V / 1.5 A | Siehe Abschnitt 5 |
+
+**Kommunikation:** Pi läuft als Access-Point-Client im Heimnetz (oder eigener Hotspot am Einsatzort). Mosquitto-Broker auf dem Pi; XIAO holt sich die Werte per MQTT und aktualisiert das Display alle 1–5 min. Entkoppelt Display-Rendering vom Messbetrieb: fällt das Display aus, läuft die Messung weiter.
+
+**I²C-Adressen:** SCD41 = 0x62, SPS30 = 0x69 (konfliktfrei). SPS30 braucht 5 V Versorgung, I²C-Logik ist 3.3-V-kompatibel (beim Verdrahten anhand Datenblatt verifizieren).
+
+## 3. Messstrategie (mobiler Einsatz)
+
+- **SPS30 Duty-Cycling** statt Dauerbetrieb: z. B. 1 min Messung alle 10 min (Ventilator-Schonung, Lebensdauer). Standortwechsel: vor Ort eine «Sofortmessung» über Dashboard-Taster triggern.
+- **SCD41:** periodische Messung (z. B. alle 30 s). ASC-Kalibrierung funktioniert gut, weil das Gerät mobil regelmässig Frischluft (Referenz ~400 ppm) sieht. Nach Inbetriebnahme 1–2 Tage Ausreifen lassen.
+- **Vorteil mobiler Einsatz:** das Gerät sieht verschiedene Umgebungen, das kalibriert die ASC mit und liefert vergleichbare Standort-Snapshots.
+
+## 4. Software-Bausteine auf dem Pi (Bewährtes wiederverwenden)
+
+1. Python-Messdienst: smbus2/sensirion-Bibliotheken, CSV-Logging im Append-Modus (Stromausfall-sicher, Muster INA226: recording_state.json).
+2. Mosquitto-Broker, Topics z. B. umwelt/messung, umwelt/cmd.
+3. Flask-Dashboard: aktuelle Werte, Verlaufsgrafik, manuelle Sofortmessung, USV-/Akku-Anzeige.
+4. systemd-Services mit Autostart (Messdienst, Broker, Dashboard).
+5. Firmware XIAO (Arduino, Seeed_GFX2, PSRAM aktivieren): MQTT-Subscriber + ePaper-Renderer, nach Update Deep Sleep.
+
+Hinweis Zero W (armv6): Pi OS 13 Trixie Lite 32-bit läuft bewährt auf RpPiZeroW-001. Single-Core ist für MQTT + Flask + zwei Sensoren ausreichend; Dashboard-Rendering kann die Messung kurz verzögern, daher Messdienst mit hoher Prozesspriorität. Konfidenz mittel für das Performance-Feintuning.
+
+## 5. USV-Auslegung
+
+### Energiebudget (Abschätzung, Konfidenz mittel)
+
+| Verbraucher | Mittlere Leistung |
+|---|---|
+| Pi Zero W (Messen + WLAN + Flask) | ~0.7–1.0 W |
+| SCD41 (periodisch) | ~0.05 W |
+| SPS30 (1 min / 10 min Duty) | ~0.05 W |
+| EE05/XIAO (Refresh + Deep Sleep) | ~0.1 W |
+| Wandler-Verluste | ~15 % |
+| **Total** | **~1.1–1.4 W** |
+
+12 h Betrieb → **13–17 Wh**.
+
+### Akku-Pack
+
+- **2S2P aus 4× 18650** (z. B. 2600–3400 mAh Zellen): ~38–50 Wh nominal, ~30–40 Wh nutzbar → **über 20 h Reserve**, komfortabel über der 12-h-Anforderung.
+- Minimalvariante 2S1P (2 Zellen, ~19 Wh) würde 12 h knapp schaffen, aber ohne Reserve; 2S2P empfohlen.
+- BMS: **HX-2S-JH20** (bekannt aus dem Solarbatterie-USB-C-Projekt; dort offener Prüfpunkt: Verhalten nach Tiefentladung beim Ersttest klären).
+
+### Lade-/Versorgungspfad (USV-Prinzip: Akku immer im Strompfad)
+
+1. Netzteil 12 V / 1.5 A → CC/CV-Buck-Modul auf 8.4 V / max. ~1 A (lädt den 2S-Pack über das BMS).
+2. Pack → Step-Down auf 5 V (sparsames Modul mit niedrigem Ruhestrom wie MP1584; kein LM2596, dessen Ruhestrom den Pack schneller leert) → speist Pi, SPS30 und EE05 (5-V-Pin).
+3. Vorteil: kein Umschaltmoment, das Gerät läuft beim Ziehen des Netzteils nahtlos weiter; im Netzbetrieb lädt der Pack dabei gleichzeitig mit.
+
+### Offene Punkte USV
+
+- CC/CV-Buck-Modul konkret auswählen (z. B. XL4015 mit Potis oder fertiges 2S-Lademodul); zuerst in der Bastelkiste vorhandene Module prüfen.
+- Akkustatus ins Dashboard: einfacher Spannungstrend über ADC (z. B. ADS1115 am I²C, Spannungsteiler) – zeigt Ladekurve und Kapazitätsgrenzen.
+- Ersttest wie beim Solarbatterie-Projekt: Ruhestrom des Pfads ohne Last messen, Tiefentlade-Verhalten des JH20 prüfen.
+
+## 6. Offene Fragen / nächste Schritte
+
+- [ ] Verdrahtungsplan skizzieren (Pi-Pinout, I²C-Bus, 5-V-Pfade, Absicherung je Zweig mit Flachsicherung/Polyfuse)
+- [ ] Gehäusekonzept: mobil heisst robust; Luftöffnungen für SPS30 (Ventilator braucht freie Bahn), Transportlage fixieren
+- [ ] Messsoftware-Grundgerüst (Pi) und XIAO-Display-Sketch (EE05) im Repo ablegen
+- [ ] USV aufbauen und Ruhestrom messen, dann 12-h-Test mit vollem Messbetrieb
+- [ ] SCD41-Ausreifephase einplanen (1–2 Tage)
+- [ ] Eichung/Plausibilisierung: SPS30 grob gegen offizielle Luftqualitätsdaten (z. B. Burgdorf) abgleichen
+
+## 7. Konfidenz-Übersicht
+
+- Architektur Variante A passt zum Anforderungsprofil (Remote-Dashboard + mobiler Betrieb): **hoch**.
+- EPD0426A02 am EE05 kompatibel: **hoch** (Kompatibilitätsprüfung existiert im EE05-Repo).
+- Energiebudget und 12-h-Autonomie mit 2S2P: **hoch** (grosszügige Reserve), einzelne Leistungswerte: **mittel**.
+- Performance-Feintuning Zero W (armv6) unter Volllast Dashboard + MQTT: **mittel**.
+- LM2596-Ruhestrom-Kritik: **mittel** (aus Erfahrungswerten, im eigenen Test verifizieren).
