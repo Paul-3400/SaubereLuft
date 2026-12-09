@@ -41,7 +41,7 @@ Autor: Paul Simmen mit Vibe (GLM-5-latest-short), 09.12.2026
 
 ## Schritt 4: Gerät koppeln
 
-1. Auf der Seeedash-Plattform einloggen.
+1. Auf der Seeedash-Plattform einloggen. <https://sensecraft.seeed.cc/hmi/device>
 2. Gerätemanager → **New Device** → Pair-Code vom Display eingeben.
 3. Das Gerät erscheert in der Plattform; Oberflächen (Templates) lassen sich per Drag-and-Drop erstellen und mit «Apply» auf das Display pushen.
 
