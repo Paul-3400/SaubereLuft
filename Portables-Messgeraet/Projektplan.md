@@ -109,3 +109,10 @@ Vorhandene Module geprüft und dem USV-Pfad zugeordnet:
 **Resultierender Strompfad:** 12 V/1.5 A → 1N5825 → TP5100 (2S, 8.4 V, Ladestrom auf ~1 A konfigurieren) → HX-2S-JH20 → 2S2P-Pack → Step-Down (LM2596S/XL4015) → 5 V → Pi + SPS30 + EE05. Keine Umschaltlogik nötig: der Akku bleibt immer im Strompfad.
 
 Hinweis TP5100: 2S-Modus per Lötbrücke/Jumper einstellen und Ladeschlussspannung mit dem HW899 gegen 8.4 V verifizieren, bevor der Pack zum ersten Mal daran hängt. Konfidenz hoch (Datenblatt), Details des HW-370C-Boards vor Inbetriebnahme am Board selbst prüfen.
+
+## 9. Kommunikations- und Speisungsentscheid (09.12.2026)
+
+- **Pi ↔ EE05: UART** (Pi GPIO14/15 TXD/RXD ↔ XIAO UART-Pins, gemeinsames GND; beide 3.3-V-Logik, kein Pegelwandler). USB verworfen: der einzige USB-Port des Zero W ist als Speiseport zu wertvoll, OTG-Lösung mechanisch fragil. Protokoll: JSON-Zeile pro Messzyklus ({"co2":…,"pm25":…,"t":…,"rh":…,"bat":…}). Pi: enable_uart=1, serielle Konsole auf serial0 deaktivieren, /dev/serial0. XIAO ohne WLAN, Light Sleep/Timer-Refresh. WLAN/MQTT bleibt dem Dashboard vorbehalten.
+- **Speisung über USB:** Pi Zero W über micro-USB, EE05 über XIAO USB-C, beide generieren intern 3.3 V. Gleiche 5-V-Schiene (aus dem USV-Step-Down) speist auch den SPS30.
+- **Kein Level-Shifter nötig:** Laut SPS30-Datenblatt sind RX/SDA und TX/SCL des Sensors "TTL 5V and LVTTL 3.3V compatible" bei VDD = 5 V. I²C-Bus komplett mit 3.3-V-Pullups fahren (Pi-seitig), gemeinsam mit SCD41. **SEL-Pin des SPS30 auf GND ziehen** (wählt I²C; offen = UART).
+- 5-V-Schiene: Buck für ≥ 2 A dimensionieren (Pi-WLAN-Spitzen, ePaper-Refresh, SPS30-Ventilator).
