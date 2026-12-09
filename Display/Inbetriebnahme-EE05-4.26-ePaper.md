@@ -25,7 +25,7 @@ Autor: Paul Simmen mit Vibe (GLM-5-latest-short), 09.12.2026
 
 **Wichtig:** Das Kit liefert ohne Display-Firmware. Schwarzes Display beim ersten Start ist normal, kein Defekt!
 
-1. SenseCraft Seeedash im Browser öffnen (Chrome oder Edge): <https://sensecraft.seeed.com>
+1. SenseCraft Seeedash im Browser öffnen (Chrome oder Edge): <https://sensecraft.seeed.cc/hmi/tools/firmware>
 2. Tools → **Firmware Flasher**
 3. Device: **XIAO EE05 DIY Kit**
 4. Screen: **4.26 inch Monochrome ePaper 800×480**
